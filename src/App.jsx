@@ -57,6 +57,8 @@ const slides = [
 export default function App() {
   const [current, setCurrent] = useState(0)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [direction, setDirection] = useState('forward') // Track slide direction
+  const [isTransitioning, setIsTransitioning] = useState(false)
 
   // Toggle fullscreen
   const toggleFullscreen = () => {
@@ -69,26 +71,37 @@ export default function App() {
     }
   }
 
+  // Navigate to slide with animation
+  const goToSlide = (newIndex, dir = 'forward') => {
+    if (newIndex === current || isTransitioning) return
+    setIsTransitioning(true)
+    setDirection(dir)
+    setCurrent(newIndex)
+    setTimeout(() => setIsTransitioning(false), 600)
+  }
+
   // Keyboard navigation
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === 'ArrowRight' || e.key === ' ') {
         e.preventDefault()
-        setCurrent(prev => Math.min(prev + 1, slides.length - 1))
+        const next = Math.min(current + 1, slides.length - 1)
+        if (next !== current) goToSlide(next, 'forward')
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
-        setCurrent(prev => Math.max(prev - 1, 0))
+        const prev = Math.max(current - 1, 0)
+        if (prev !== current) goToSlide(prev, 'backward')
       } else if (e.key === 'Home') {
-        setCurrent(0)
+        goToSlide(0, 'forward')
       } else if (e.key === 'End') {
-        setCurrent(slides.length - 1)
+        goToSlide(slides.length - 1, 'forward')
       } else if (e.key === 'f' || e.key === 'F') {
         toggleFullscreen()
       }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [])
+  }, [current, isTransitioning])
 
   // Track fullscreen changes
   useEffect(() => {
@@ -101,28 +114,44 @@ export default function App() {
 
   const CurrentSlide = slides[current]
 
+  // Get animation class based on direction
+  const getAnimationClass = () => {
+    if (direction === 'forward') {
+      return 'animate-slide-in-right'
+    } else {
+      return 'animate-slide-in-left'
+    }
+  }
+
   return (
-    <div className="relative">
-      <Slide>
-        <CurrentSlide />
-      </Slide>
+    <div className="relative overflow-hidden">
+      {/* Slide Container with Reveal.js style transitions */}
+      <div 
+        key={current}
+        className={`${getAnimationClass()}`}
+        style={{ animationDuration: '600ms' }}
+      >
+        <Slide>
+          <CurrentSlide />
+        </Slide>
+      </div>
       
       {/* Navigation */}
-      <div className="fixed bottom-8 right-8 flex items-center gap-4">
+      <div className="fixed bottom-8 right-8 flex items-center gap-4 z-50">
         <button
-          onClick={() => setCurrent(prev => Math.max(prev - 1, 0))}
-          disabled={current === 0}
-          className="px-4 py-2 bg-react-blue/20 hover:bg-react-blue/30 disabled:opacity-30 rounded-lg transition"
+          onClick={() => goToSlide(Math.max(current - 1, 0), 'backward')}
+          disabled={current === 0 || isTransitioning}
+          className="px-4 py-2 bg-react-blue/20 hover:bg-react-blue/30 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-all duration-200 hover:scale-110"
         >
           ←
         </button>
-        <span className="text-react-blue font-bold">
+        <span className="text-react-blue font-bold text-lg">
           {current + 1} / {slides.length}
         </span>
         <button
-          onClick={() => setCurrent(prev => Math.min(prev + 1, slides.length - 1))}
-          disabled={current === slides.length - 1}
-          className="px-4 py-2 bg-react-blue/20 hover:bg-react-blue/30 disabled:opacity-30 rounded-lg transition"
+          onClick={() => goToSlide(Math.min(current + 1, slides.length - 1), 'forward')}
+          disabled={current === slides.length - 1 || isTransitioning}
+          className="px-4 py-2 bg-react-blue/20 hover:bg-react-blue/30 disabled:opacity-30 disabled:cursor-not-allowed rounded-lg transition-all duration-200 hover:scale-110"
         >
           →
         </button>
